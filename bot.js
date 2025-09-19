@@ -130,9 +130,9 @@ function play(song) { //function to play a song
         env: process.env
     });
 
-    ytdlp.onData((data) => {
-        console.log(data)
-    })
+    // ytdlp.onData((data) => {
+    //     console.log(data)
+    // })
 
     ytdlp.onExit(() => {
         downloading = false
