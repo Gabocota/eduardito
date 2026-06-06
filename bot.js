@@ -116,6 +116,7 @@ function play(song) { //function to play a song
     const params = [
         "-o", filePath,
         "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "--js-runtimes", "deno:/home/gabocota/deno",
         "-f", "bestaudio",
         song.link.split("&")[0]
     ];
