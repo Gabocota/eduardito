@@ -97,7 +97,7 @@ function waitDownload(song) { //a looping function to make sure there is only a 
 
 var proc
 
-function play(song) { //function to play a song
+function play(song, attempt = 0) { //function to play a song
     if (playing) {
         stop(song)
     } //stop previous one
@@ -117,6 +117,7 @@ function play(song) { //function to play a song
         "-o", filePath,
         "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         "--js-runtimes", "deno:/home/gabocota/deno",
+        "--extractor-args", "youtube:player_client=web_embedded,android_vr", // android_vr alone 403s on some videos
         "-f", "bestaudio",
         song.link.split("&")[0]
     ];
@@ -131,12 +132,25 @@ function play(song) { //function to play a song
         env: process.env
     });
 
-    // ytdlp.onData((data) => {
-    //     console.log(data)
-    // })
+    var lastOutput = ""
+    ytdlp.onData((data) => {
+        lastOutput = data
+    })
 
-    ytdlp.onExit(() => {
+    ytdlp.onExit(({ exitCode }) => {
         downloading = false
+        if (exitCode != 0 || !fs.existsSync(filePath)) {
+            if (attempt < 2) { // youtube downloads flake, retry before giving up
+                console.log("Download failed, retrying: " + song.link)
+                setTimeout(() => play(song, attempt + 1), 2000)
+                return
+            }
+            console.error("Download failed: " + song.link + "\n" + lastOutput)
+            song.message.channel.send('Error downloading:\n**' + song.name + "**\n" + lastOutput.trim().split("\n").pop())
+            if (queue.indexOf(song) == 0) queue.splice(0, 1) // skip to next in queue
+            if (queue.length > 0) play(queue[0])
+            return
+        }
         if (!song.message.member || !song.message.member.voice.channel) {
             song.message.reply("Can't see your channel") // check here instead of before the download in case the user leaves for some reason during the download
             return
