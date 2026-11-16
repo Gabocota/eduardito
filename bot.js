@@ -242,13 +242,7 @@ async function search(query) { //works surprisingly bad
         const data = await youtubesearchapi.GetListByKeyword(query, {
             limit: 5
         })
-        let result = data.items.splice(0, 5)
-        for (let i = 0; i < result.length; i++) {
-            if (result[i].type != "video") {
-                result.splice(i, 1)
-            }
-        }
-        return result;
+        return data.items.filter(item => item.type == "video");
     } catch (error) {
         console.error('Error in search:', error);
         return [];
@@ -415,45 +409,22 @@ async function createPlaylist(url, message) { //open a spotify playlist and look
 
     console.log("\nBeginning search...")
 
-    var done = 0
-
-    var firstSong
-
-    for (let i = 0; i < songs.length; i++) {
-        try {
-            search(songs[i].name + " " + songs[i].artist)
-                .then(searchResults => {
-                    try {
-                        console.log(searchResults[0].title, "/////", songs[i].name + " " + songs[i].artist)
-                        let song = {
-                            "link": "https://www.youtube.com/watch?v=" + searchResults[0].id,
-                            "name": songs[i].name,
-                            "message": message
-                        }
-                        queue[i] = song
-                        done++
-                        if (i == 0) {
-                            firstSong = song
-                        }
-                        if (done == songs.length) {
-                            creatingPlaylist = false
-                            console.log("Done.\n")
-                            play(firstSong)
-                        }
-                    } catch {
-                        done++
-                        message.reply("Error looking for:" + songs[i].name)
-                        creatingPlaylist = false
-                        queue = []
-                        return
-                    }
-
-                })
-        } catch {
-
+    const found = await Promise.all(songs.map(s => search(s.name + " " + s.artist).then(results => {
+        if (!results[0]) {
+            message.reply("Error looking for: " + s.name)
+            return null
         }
-
-    }
+        console.log(results[0].title, "/////", s.name + " " + s.artist)
+        return {
+            "link": "https://www.youtube.com/watch?v=" + results[0].id,
+            "name": s.name,
+            "message": message
+        }
+    })))
+    queue = found.filter(Boolean) // failed searches used to leave holes in the queue
+    creatingPlaylist = false
+    console.log("Done.\n")
+    if (queue.length > 0) play(queue[0])
 }
 
 client.on('messageCreate', async (message) => {
