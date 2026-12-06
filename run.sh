@@ -1,4 +1,3 @@
 #!/bin/bash
-npm uninstall @distube/ytdl-core
-npm install @distube/ytdl-core
+cd "$(dirname "$0")"
 exec node bot.js
